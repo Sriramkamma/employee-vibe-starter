@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { PulseGlyph, glyphKindForStep } from "./PulseGlyph";
 import type { EmotionalTheme } from "../hooks/useEmotionalTheme";
+import { SplineMoodCharacter } from "./SplineMoodCharacter";
 
 type Option = { label: string; value: number };
 
@@ -73,7 +74,16 @@ export function PulseSlider({
         {/* Fine proximity ring — visible at positive extremes */}
         <div className="glyph-ring" />
 
-        <PulseGlyph value={value} kind={kind} size={112} />
+        {kind === "mood" ? (
+          <SplineMoodCharacter
+            value={value}
+            isDragging={dragging}
+            theme={theme}
+            size={136}
+          />
+        ) : (
+          <PulseGlyph value={value} kind={kind} size={112} />
+        )}
       </div>
 
       {/* ── Emotional label ── */}

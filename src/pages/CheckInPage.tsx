@@ -19,11 +19,11 @@ import {
 import { getBusinessDate } from "../utils/dateUtils";
 
 const moods = [
-  { icon: "😞", label: "Very low", value: 1 },
+  { icon: "😞", label: "Very Low", value: 1 },
   { icon: "😕", label: "Low", value: 2 },
   { icon: "😐", label: "Neutral", value: 3 },
   { icon: "🙂", label: "Good", value: 4 },
-  { icon: "😄", label: "Happy", value: 5 },
+  { icon: "✨", label: "Excellent", value: 5 },
 ];
 
 const workload = [

@@ -30,66 +30,66 @@ type RGB = [number, number, number];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MOOD palette
-// State 1 → Very Difficult: deep indigo-navy + muted burgundy — heavy, serious
-// State 2 → Difficult:      deep purple + warm dusky amber — slightly warmer
-// State 3 → Okay:           cool midnight blue + soft violet — balanced
-// State 4 → Good:           deep teal + soft emerald — alive, calm
-// State 5 → Excellent:      deep indigo + electric violet/cyan — luminous, premium
+// State 1 → Very Low:   deep indigo-navy + muted purple — heavy, calm
+// State 2 → Low:        dusty violet-purple — reflective, gentle
+// State 3 → Neutral:    balanced midnight periwinkle + soft violet — centered
+// State 4 → Good:       radiant cyan-sky + violet undertone — alive, optimistic
+// State 5 → Excellent:  luminous electric violet + vivid cyan — energetic, premium
 // ─────────────────────────────────────────────────────────────────────────────
 const MOOD = {
   primary:    [
-    [100, 72,  168],   // Very Difficult — muted indigo
-    [145, 78,  130],   // Difficult      — dusty rose-purple
-    [ 82, 110, 200],   // Okay           — cool periwinkle
-    [ 38, 172, 148],   // Good           — teal
-    [128,  90, 248],   // Excellent      — electric violet
+    [100, 72,  168],   // Very Low — muted indigo
+    [135, 82,  175],   // Low — dusty violet
+    [ 99, 102, 241],   // Neutral — periwinkle-indigo
+    [ 14, 165, 233],   // Good — bright cyan-sky
+    [139,  92, 246],   // Excellent — electric violet
   ] as RGB[],
   secondary:  [
-    [ 65, 45,  118],   // Very Difficult
-    [112, 60,   90],   // Difficult
-    [ 62,  88, 168],   // Okay
-    [ 38, 198, 142],   // Good
-    [ 30, 196, 228],   // Excellent
+    [ 65, 45,  118],   // Very Low
+    [105, 60,  140],   // Low
+    [ 79, 70,  229],   // Neutral
+    [  6, 182, 212],   // Good
+    [ 34, 211, 238],   // Excellent
   ] as RGB[],
   glow:       [
-    [ 72, 38,  130],   // Very Difficult
-    [110, 52,   90],   // Difficult
-    [ 58,  80, 175],   // Okay
-    [ 32, 155, 128],   // Good
-    [102,  65, 220],   // Excellent
+    [ 80, 48,  140],   // Very Low
+    [110, 55,  150],   // Low
+    [ 79, 70,  229],   // Neutral
+    [ 14, 165, 233],   // Good
+    [139, 92,  246],   // Excellent
   ] as RGB[],
   borderGlow: [
-    [ 95, 55,  158],   // Very Difficult
-    [138, 70,  110],   // Difficult
-    [ 78, 100, 192],   // Okay
-    [ 44, 178, 150],   // Good
-    [130,  95, 240],   // Excellent
+    [ 95, 55,  158],   // Very Low
+    [130, 75,  170],   // Low
+    [ 99, 102, 241],   // Neutral
+    [ 34, 211, 238],   // Good
+    [167, 139, 250],   // Excellent
   ] as RGB[],
-  // Background bloom A — large, top-left
+  // Background bloom A — large, top-left: deep midnight navy & purple
   bloom1:     [
-    [ 18, 12,  42],    // Very Difficult — near black-indigo
-    [ 45, 18,  35],    // Difficult      — dark burgundy
-    [ 18, 28,  72],    // Okay           — dark navy
-    [ 10, 55,  58],    // Good           — deep teal
-    [ 38, 18,  95],    // Excellent      — deep violet
+    [ 18, 12,  45],    // Very Low — dark indigo
+    [ 26, 16,  52],    // Low — deep plum
+    [ 20, 24,  68],    // Neutral — deep navy-indigo
+    [ 16, 32,  78],    // Good — deep navy-cyan
+    [ 36, 18,  92],    // Excellent — deep violet
   ] as RGB[],
-  // Background bloom B — medium, bottom-right
+  // Background bloom B — medium, bottom-right: complementary violet & cyan
   bloom2:     [
-    [ 38, 12,  28],    // Very Difficult — dark wine
-    [ 70, 32,  12],    // Difficult      — dark amber
-    [ 28, 38,  95],    // Okay           — midnight
-    [ 12, 78,  68],    // Good           — dark emerald
-    [ 18, 55,  115],   // Excellent      — dark cyan-indigo
+    [ 28, 14,  38],    // Very Low — dark wine-purple
+    [ 36, 18,  54],    // Low — deep plum
+    [ 24, 20,  68],    // Neutral — deep indigo
+    [ 14, 42,  82],    // Good — deep dark cyan-navy
+    [ 22, 36,  98],    // Excellent — deep electric violet-navy
   ] as RGB[],
   // Surface tint — subtle card inner ambient
   surface:    [
-    [ 60, 28,  90],    // Very Difficult
-    [ 95, 48,  55],    // Difficult
-    [ 48, 65,  140],   // Okay
-    [ 28, 115, 100],   // Good
-    [ 80, 48,  180],   // Excellent
+    [ 72, 38,  130],   // Very Low
+    [ 95, 52,  140],   // Low
+    [ 79, 70,  229],   // Neutral
+    [ 14, 165, 233],   // Good
+    [139, 92,  246],   // Excellent
   ] as RGB[],
-  labels: ["Very Difficult", "Difficult", "Okay", "Good", "Excellent"],
+  labels: ["Very Low", "Low", "Neutral", "Good", "Excellent"],
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
