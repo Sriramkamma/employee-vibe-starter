@@ -1,48 +1,87 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import {
+  Activity,
   ArrowRight,
+  BriefcaseBusiness,
   Check,
+  CheckCircle2,
   ChevronLeft,
   Clock3,
+  Cloud,
+  CloudRain,
+  Coffee,
+  Ellipsis,
+  House,
+  Leaf,
+  ListChecks,
   Loader2,
   LockKeyhole,
-  Sparkles,
+  Meh,
+  MessagesSquare,
+  NotebookPen,
+  Sun,
+  Target,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { PulseSlider } from "../components/PulseSlider";
+import { ShowtimeLogo } from "../components/ShowtimeLogo";
+import { SplineReflectionStage } from "../components/SplineReflectionStage";
 import { useAuth } from "../features/auth/AuthContext";
 import { getTodayCheckIn, saveCheckIn } from "../features/checkin/checkInService";
 import {
-  useEmotionalTheme,
-  type EmotionalThemeType,
-} from "../hooks/useEmotionalTheme";
+  JOURNEY_STEPS,
+  mapReflectionToCheckInPayload,
+  REFLECTION_QUESTIONS,
+  type ReflectionAnswers,
+} from "../features/checkin/reflectionQuestions";
 import { getBusinessDate } from "../utils/dateUtils";
+import "../styles/showtime-theme.css";
 
-const moods = [
-  { icon: "😞", label: "Very Low", value: 1 },
-  { icon: "😕", label: "Low", value: 2 },
-  { icon: "😐", label: "Neutral", value: 3 },
-  { icon: "🙂", label: "Good", value: 4 },
-  { icon: "✨", label: "Excellent", value: 5 },
-];
+const TOTAL_STEPS = REFLECTION_QUESTIONS.length;
+const LAST_STEP_INDEX = TOTAL_STEPS - 1;
 
-const workload = [
-  { icon: "😌", label: "Light", value: 1 },
-  { icon: "🙂", label: "Manageable", value: 2 },
-  { icon: "😐", label: "Demanding", value: 3 },
-  { icon: "😣", label: "Intense", value: 4 },
-  { icon: "😵", label: "Overwhelming", value: 5 },
-];
-
-const influences = [
-  { icon: "👥", label: "Yes, please" },
-  { icon: "✨", label: "Not right now" },
-];
-
-const THEME_TYPES: EmotionalThemeType[] = [
-  "mood",
-  "workload",
-];
+function getOptionIcon(value: string) {
+  switch (value) {
+    // Question 1 – Employee Mood
+    case "Good":
+      return Sun;
+    case "Okay":
+      return Meh;
+    case "Stretched":
+      return Activity;
+    case "Overwhelmed":
+      return CloudRain;
+    case "Hard to say":
+      return Cloud;
+    // Question 2 – Understanding Headspace
+    case "Workload or deadlines":
+      return BriefcaseBusiness;
+    case "Unclear priorities":
+      return Target;
+    case "A conversation or team issue":
+      return MessagesSquare;
+    case "Something outside work":
+      return House;
+    case "I'm good today":
+      return Leaf;
+    case "Something else":
+      return Ellipsis;
+    // Question 3 – Understanding Support Needs
+    case "A short break":
+      return Coffee;
+    case "Space to write":
+      return NotebookPen;
+    case "Help sorting priorities":
+      return ListChecks;
+    case "Someone to talk to":
+      return MessagesSquare;
+    case "I'm not sure yet":
+      return Cloud;
+    case "I'm good for now":
+      return CheckCircle2;
+    default:
+      return CheckCircle2;
+  }
+}
 
 export function CheckInPage() {
   const navigate = useNavigate();
@@ -50,25 +89,25 @@ export function CheckInPage() {
 
   const [screen, setScreen] = useState<"checkin" | "done">("checkin");
   const [checkingExisting, setCheckingExisting] = useState(true);
-  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [verificationError, setVerificationError] = useState<string | null>(
+    null,
+  );
   const [verifiedDate, setVerifiedDate] = useState(getBusinessDate());
+
   const [step, setStep] = useState(0);
-  const [direction, setDirection] = useState<"forward" | "back">("forward");
-  const [timeLeft, setTimeLeft] = useState(30);
-  const questionTimes = useRef<Record<number, number>>({});
-  const timedOutQuestions = useRef<Set<number>>(new Set());
-
-  const [answers, setAnswers] = useState<
-    Record<number, string | number>
-  >({ 0: 3, 1: 3 });
-
+  const [direction, setDirection] = useState<"forward" | "backward">("forward");
+  const [answers, setAnswers] = useState<ReflectionAnswers>({});
+  const [leadershipMessageText, setLeadershipMessageText] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [leadershipMessage, setLeadershipMessage] = useState("");
 
-  // ── Direct Route Protection ───────────────────────────────────────────────
-  // Before rendering the check-in form, verify against Supabase whether
-  // today's check-in (in Asia/Kolkata business date) already exists.
+  const displayName =
+    profile?.firstName?.trim() ||
+    profile?.fullName?.trim().split(/\s+/)[0] ||
+    user?.name?.trim().split(/\s+/)[0] ||
+    "there";
+
+  // Verify against Supabase whether today's check-in (Asia/Kolkata) already exists.
   useEffect(() => {
     let active = true;
 
@@ -87,7 +126,11 @@ export function CheckInPage() {
         }
       } catch (err) {
         console.error("Failed to check existing check-in:", err);
-        if (active) setVerificationError("Today's check-in status could not be verified. Retry before starting.");
+        if (active) {
+          setVerificationError(
+            "Today's check-in status could not be verified. Please retry before starting.",
+          );
+        }
       } finally {
         if (active) {
           setCheckingExisting(false);
@@ -102,6 +145,7 @@ export function CheckInPage() {
     };
   }, [user]);
 
+  // Keep check-in aligned with Asia/Kolkata business calendar date rollover.
   useEffect(() => {
     if (!user) return;
     const timer = window.setInterval(() => {
@@ -109,579 +153,443 @@ export function CheckInPage() {
       if (today === verifiedDate) return;
       setVerifiedDate(today);
       setCheckingExisting(true);
-      void getTodayCheckIn(user.id).then((existing) => {
-        if (existing) setScreen("done");
-        else {
-          setScreen("checkin");
-          setStep(0);
-          setAnswers({ 0: 3, 1: 3 });
-          setLeadershipMessage("");
-          questionTimes.current = {};
-          timedOutQuestions.current.clear();
-          setTimeLeft(30);
-        }
-        setVerificationError(null);
-      }).catch(() => {
-        setVerificationError("Today's check-in status could not be verified. Retry before submitting.");
-      }).finally(() => setCheckingExisting(false));
+      void getTodayCheckIn(user.id)
+        .then((existing) => {
+          if (existing) {
+            setScreen("done");
+          } else {
+            setScreen("checkin");
+            setStep(0);
+            setAnswers({});
+            setLeadershipMessageText("");
+          }
+          setVerificationError(null);
+        })
+        .catch(() => {
+          setVerificationError(
+            "Today's check-in status could not be verified. Retry before submitting.",
+          );
+        })
+        .finally(() => setCheckingExisting(false));
     }, 30_000);
     return () => window.clearInterval(timer);
   }, [user, verifiedDate]);
 
   const retryVerification = () => {
+    if (!user) return;
     setVerificationError(null);
     setCheckingExisting(true);
-    void getTodayCheckIn(user!.id).then((existing) => {
-      if (existing) setScreen("done");
-    }).catch(() => {
-      setVerificationError("Today's check-in status could not be verified. Check your connection and retry.");
-    }).finally(() => setCheckingExisting(false));
-  };
-
-  const questions = [
-    {
-      eyebrow: "Mood",
-      title: "How are you feeling today?",
-      helper: "Drag to match the feeling. The face moves with you.",
-      options: moods,
-    },
-    {
-      eyebrow: "Workload",
-      title: "How did your work pressure feel today?",
-      helper: "Tell us how manageable the day actually was.",
-      options: workload,
-    },
-  ];
-
-  const currentVal = answers[step];
-  const isFinal = step === questions.length;
-
-  // ── Emotional theme for current step ──────────────────────────────────────
-  const themeType = isFinal
-    ? "mood"
-    : THEME_TYPES[step] ?? "mood";
-
-  const sliderVal =
-    typeof currentVal === "number" ? currentVal : 3;
-
-  const theme = useEmotionalTheme(sliderVal, themeType);
-
-  // Build the atmospheric background CSS
-  const atmosphereStyle = useMemo<React.CSSProperties>(
-    () => ({
-      ...theme.cssVars,
-      background:
-        "radial-gradient(ellipse 100% 60% at 50% -10%, var(--vibe-bg-tint, transparent), transparent 65%), #06080F",
-    }),
-    [theme.cssVars],
-  );
-
-  const choose = (val: string | number) => {
-    setAnswers((prev) => ({
-      ...prev,
-      [step]: val,
-    }));
-
-    // If on final step and selecting "Not right now", clear the leadership message
-    if (isFinal && !String(val).includes("Yes, please")) {
-      setLeadershipMessage("");
-    }
-
-    // Clear any previous save error when the employee changes an answer.
-    if (saveError) {
-      setSaveError(null);
-    }
-  };
-
-  const next = async () => {
-    // Prevent double-submissions or submitting without an answer
-    if (saving) {
-      return;
-    }
-
-    if (!isFinal && currentVal === undefined) return;
-    if (isFinal && !currentVal) {
-      return;
-    }
-
-    // Normalize slider values before moving forward.
-    setAnswers((prev) => {
-      const raw = prev[step];
-
-      if (typeof raw === "number") {
-        return {
-          ...prev,
-          [step]: Math.round(raw),
-        };
-      }
-
-      return prev;
-    });
-
-    setDirection("forward");
-
-    // Questions 1 → 3
-    if (step < questions.length) {
-      questionTimes.current[step] = timeLeft;
-      setStep(step + 1);
-      setTimeLeft(questionTimes.current[step + 1] ?? 30);
-      return;
-    }
-
-    // Final submission
-    if (
-      user &&
-      typeof answers[0] === "number" &&
-      typeof answers[1] === "number"
-    ) {
-      setSaving(true);
-      setSaveError(null);
-
-      const isLeadershipRequested = String(answers[2]).includes("Yes, please");
-      const trimmedMessage = leadershipMessage.trim();
-
-      try {
-        await saveCheckIn({
-          userId: user.id,
-          userName: user.name,
-          mood: Math.round(answers[0]),
-          workload: Math.round(answers[1]),
-          requestedSupport: isLeadershipRequested,
-          answers: {
-            leadership_request: isLeadershipRequested ? "Yes, please" : "Not right now",
-            ...(isLeadershipRequested ? { leadership_message: trimmedMessage || null } : {}),
-          },
-          leadershipMessage: isLeadershipRequested ? trimmedMessage || null : null,
-        });
-
-        // Only show the completed screen after Supabase confirms
-        // that the check-in was successfully saved.
-        setScreen("done");
-      } catch (error) {
-        console.error(
-          "Check-in submission failed:",
-          error,
+    void getTodayCheckIn(user.id)
+      .then((existing) => {
+        if (existing) setScreen("done");
+      })
+      .catch(() => {
+        setVerificationError(
+          "Today's check-in status could not be verified. Check your connection and retry.",
         );
-
-        setSaveError(
-          error instanceof Error
-            ? error.message
-            : "Unable to save your check-in. Please try again.",
-        );
-      } finally {
-        setSaving(false);
-      }
-
-      return;
-    }
-
-    // Safety fallback if authentication data is unavailable.
-    setSaveError(
-      "Your session could not be verified. Please sign in again.",
-    );
+      })
+      .finally(() => setCheckingExisting(false));
   };
 
-  const back = () => {
+  const activeQuestion = REFLECTION_QUESTIONS[step];
+  const selectedAnswer = answers[activeQuestion.id];
+  const isLastStep = step === LAST_STEP_INDEX;
+  const isLeadershipStep = activeQuestion.id === "leadership_request";
+  const noteVisible = isLeadershipStep && selectedAnswer === "Yes, please";
+
+  const selectOption = (value: string) => {
     if (saving) return;
 
+    setAnswers((prev) => ({
+      ...prev,
+      [activeQuestion.id]: value,
+    }));
+
+    if (saveError) setSaveError(null);
+  };
+
+  const handleOptionKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const count = activeQuestion.options.length;
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      nextIndex = (index + 1) % count;
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + count) % count;
+    }
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const target = activeQuestion.options[nextIndex];
+      selectOption(target.value);
+      const sibling = event.currentTarget.parentElement?.children[nextIndex] as
+        | HTMLButtonElement
+        | undefined;
+      sibling?.focus();
+    }
+  };
+
+  const goBack = () => {
+    if (saving) return;
     if (step === 0) {
       navigate("/employee");
       return;
     }
-
-    setDirection("back");
-    setStep(step - 1);
-    setTimeLeft(questionTimes.current[step - 1] ?? 30);
+    setDirection("backward");
+    setSaveError(null);
+    setStep((prev) => prev - 1);
   };
 
-  const resetToHome = () => {
-    navigate("/employee");
+  const jumpToStep = (targetStep: number) => {
+    if (saving || targetStep === step || targetStep > step) return;
+    setDirection("backward");
+    setSaveError(null);
+    setStep(targetStep);
   };
 
-  useEffect(() => {
-    if (screen === "done" || checkingExisting || saving || isFinal) return;
+  const goContinue = async () => {
+    if (saving || !selectedAnswer) return;
 
-    if (timedOutQuestions.current.has(step)) return;
-
-    if (timeLeft <= 0) {
-      if (currentVal === undefined) return;
-      timedOutQuestions.current.add(step);
-      void next();
+    if (!isLastStep) {
+      setDirection("forward");
+      setSaveError(null);
+      setStep((prev) => prev + 1);
       return;
     }
 
-    const timer = setInterval(
-      () => setTimeLeft((previous) => {
-        const nextTime = Math.max(0, previous - 1);
-        questionTimes.current[step] = nextTime;
-        return nextTime;
-      }),
-      1000,
-    );
+    if (
+      !user ||
+      !answers.emotional_state ||
+      !answers.headspace ||
+      !answers.immediate_support ||
+      !answers.leadership_request
+    ) {
+      setSaveError("Please select an answer for all four questions.");
+      return;
+    }
 
-    return () => clearInterval(timer);
+    setSaving(true);
+    setSaveError(null);
 
-    // next is intentionally excluded because this timer should
-    // only react to the countdown and screen state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeLeft, screen, checkingExisting, saving, isFinal, step, currentVal]);
+    try {
+      const payload = mapReflectionToCheckInPayload({
+        answers: {
+          emotional_state: answers.emotional_state,
+          headspace: answers.headspace,
+          immediate_support: answers.immediate_support,
+          leadership_request: answers.leadership_request,
+        },
+        leadershipMessageText,
+      });
 
-  // ── Checking status loading screen ────────────────────────────────────────
+      await saveCheckIn({
+        userId: user.id,
+        userName: user.name,
+        mood: payload.mood,
+        workload: payload.workload,
+        requestedSupport: payload.requestedSupport,
+        answers: payload.answers,
+        leadershipMessage: payload.leadershipMessage,
+      });
+
+      setScreen("done");
+    } catch (error) {
+      console.error("Check-in submission failed:", error);
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save your check-in. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const progressPct = ((step + 1) / TOTAL_STEPS) * 100;
+
+  // ── Checking status loading view ──
   if (checkingExisting) {
     return (
-      <main className="app-shell checkin-shell" style={atmosphereStyle}>
-        <div className="vibe-bg-bloom vibe-bloom-a" />
-        <div className="noise" />
-        <section
-          className="welcome-card reveal-up"
-          style={{ minHeight: "220px", display: "grid", placeItems: "center" }}
-        >
+      <main className="st-checkin-page" aria-busy="true" aria-live="polite">
+        <div className="st-checkin-ambient" aria-hidden="true">
+          <div className="st-checkin-float st-checkin-float-one" />
+          <div className="st-checkin-float st-checkin-float-two" />
+        </div>
+
+        <section className="st-done-card">
+          <ShowtimeLogo variant="auth" />
           <div
             style={{
-              display: "flex",
+              display: "inline-flex",
               alignItems: "center",
-              gap: "12px",
-              color: "var(--text-muted)",
-              fontSize: "14px",
+              gap: "10px",
+              color: "#556c7c",
+              fontSize: "15px",
             }}
           >
-            <Loader2 size={20} className="pulse-spin" aria-hidden="true" />
-            <span>Checking today's pulse...</span>
+            <Loader2 size={18} className="pulse-spin" aria-hidden="true" />
+            <span>Checking today&apos;s check-in status…</span>
           </div>
         </section>
       </main>
     );
   }
 
+  // ── Verification error view ──
   if (verificationError) {
-    return <main className="app-shell checkin-shell" style={atmosphereStyle}><section className="welcome-card reveal-up" role="alert"><p>{verificationError}</p><button className="primary-button" type="button" onClick={retryVerification}>Retry</button></section></main>;
-  }
-
-  // ── Done screen ───────────────────────────────────────────────────────────
-  if (screen === "done") {
-    const displayName = profile?.firstName || user?.name?.split(" ")[0] || "there";
-
     return (
-      <main className="app-shell">
-        <div className="ambient ambient-one" />
-        <div className="ambient ambient-two" />
-        <div className="ambient ambient-three" />
-        <div className="noise" />
+      <main className="st-checkin-page">
+        <div className="st-checkin-ambient" aria-hidden="true">
+          <div className="st-checkin-float st-checkin-float-one" />
+          <div className="st-checkin-float st-checkin-float-two" />
+        </div>
 
-        <section className="done-card reveal-up">
-          <div className="success-orb">
-            <Check
-              size={40}
-              strokeWidth={2.6}
-              aria-hidden="true"
-            />
-          </div>
-
-          <div className="eyebrow positive">
-            <Sparkles size={14} />
-            Check-in complete
-          </div>
-
-          <h1>Thank you, {displayName}!</h1>
-
-          <p className="lead">
-            Your daily pulse has been recorded successfully.
-          </p>
-
-          <div className="mini-summary">
-            <div>
-              <strong className="ok">✓</strong>
-              <span>Today's check-in is complete.</span>
-            </div>
-
-            <div>
-              <strong className="streak">
-                <Clock3 size={15} />
-              </strong>
-              <span>
-                You can come back tomorrow for your next check-in.
-              </span>
-            </div>
-          </div>
-
+        <section className="st-done-card" role="alert">
+          <ShowtimeLogo variant="auth" />
+          <p className="st-alert st-alert-error">{verificationError}</p>
           <button
-            className="primary-button large"
+            className="st-btn-primary"
             type="button"
-            onClick={resetToHome}
+            style={{ marginTop: "18px" }}
+            onClick={retryVerification}
           >
-            Back to home
+            Retry
           </button>
         </section>
       </main>
     );
   }
 
-  const current = questions[step];
-
-  return (
-    <main
-      className="app-shell checkin-shell"
-      style={atmosphereStyle}
-    >
-      {/* ── Atmospheric background layers ── */}
-
-      <div className="vibe-bg-bloom vibe-bloom-a" />
-      <div className="vibe-bg-bloom vibe-bloom-b" />
-      <div className="vibe-bg-bloom vibe-bloom-c" />
-
-      <div className="noise" />
-
-      {/* ── Top bar ── */}
-
-      <div className="topbar">
-        <button
-          className="icon-button"
-          type="button"
-          onClick={back}
-          aria-label="Go back"
-          disabled={saving}
-        >
-          <ChevronLeft size={21} />
-        </button>
-
-        <div className="top-brand">
-          <span>V</span> VIBE
+  // ── Done / Already Completed view ──
+  if (screen === "done") {
+    return (
+      <main className="st-checkin-page">
+        <div className="st-checkin-ambient" aria-hidden="true">
+          <div className="st-checkin-float st-checkin-float-one" />
+          <div className="st-checkin-float st-checkin-float-two" />
         </div>
 
-        <div className="progress-label">
-          {step + 1} / 3
-        </div>
-      </div>
-
-      {/* ── Progress bar ── */}
-
-      <div
-        className="progress-track"
-        aria-hidden="true"
-      >
-        <div
-          className="progress-fill"
-          style={{
-            width: `${((step + 1) / 3) * 100}%`,
-            background:
-              "linear-gradient(90deg, var(--vibe-primary), var(--vibe-secondary))",
-            boxShadow:
-              "0 0 14px var(--vibe-glow-soft)",
-          }}
-        />
-      </div>
-
-      {/* ── Question card ── */}
-
-      <div className="question-container">
-        <section
-          key={step}
-          className={`question-card ${direction === "back"
-              ? "from-left"
-              : "from-right"
-            }`}
-          style={{
-            borderColor: "var(--vibe-border-glow)",
-            boxShadow: `
-              0 30px 80px rgba(0,0,0,0.50),
-              0 0 0 1px var(--vibe-border-glow),
-              inset 0 1px 0 rgba(255,255,255,0.10),
-              0 0 60px -10px var(--vibe-glow-soft)
-            `,
-          }}
-        >
-          {/* Card inner ambient light overlay */}
-
-          <div
-            className="card-inner-glow"
-            style={{
-              background: `
-                radial-gradient(
-                  ellipse 90% 45% at 50% 0%,
-                  var(--vibe-accent),
-                  transparent 70%
-                ),
-                radial-gradient(
-                  ellipse 80% 40% at 50% 110%,
-                  var(--vibe-surface-tint, transparent),
-                  transparent 80%
-                )
-              `,
-            }}
-          />
-
-          {/* Subtle left edge highlight */}
-
-          <div className="card-edge-glow" />
-
-          <div className="question-head">
-            <div
-              className="eyebrow"
-              style={{
-                color: "var(--vibe-primary)",
-              }}
-            >
-              {isFinal
-                ? "Influence"
-                : current.eyebrow}
-            </div>
-
-            {!isFinal && <span
-              className="time-pill"
-              style={{
-                color: "var(--vibe-secondary)",
-                background: "var(--vibe-accent)",
-                borderColor:
-                  "var(--vibe-border-glow)",
-              }}
-            >
-              <Clock3
-                size={14}
-                aria-hidden="true"
-              />{" "}
-              {timeLeft} sec
-            </span>}
+        <section className="st-done-card">
+          <ShowtimeLogo variant="auth" />
+          <div className="st-done-orb" aria-hidden="true">
+            <Check size={34} strokeWidth={2.5} />
           </div>
-
-          <h2>
-            {isFinal
-              ? "Would you like someone from the leadership team to reach out to you?"
-              : current.title}
-          </h2>
-
-          <p className="question-helper">
-            {isFinal
-              ? "Let us know whether you would like support from the leadership team."
-              : current.helper}
+          <p className="st-reflection-eyebrow">Check-in Complete</p>
+          <h1 className="st-auth-title">Thank you, {displayName}.</h1>
+          <p className="st-auth-subtitle">
+            Your daily check-in has been recorded safely.
           </p>
 
-          {/* ── Slider questions ── */}
+          <div className="st-done-summary">
+            <div className="st-done-row">
+              <span className="st-done-icon" aria-hidden="true">
+                <Check size={14} strokeWidth={2.6} />
+              </span>
+              <span>Today&apos;s check-in is complete.</span>
+            </div>
+            <div className="st-done-row">
+              <span className="st-done-icon" aria-hidden="true">
+                <Clock3 size={14} />
+              </span>
+              <span>Come back tomorrow for your next check-in.</span>
+            </div>
+          </div>
 
-          {!isFinal && current && (
-            <PulseSlider
-              stepIndex={step}
-              value={sliderVal}
-              options={current.options}
-              theme={theme}
-              onChange={choose}
-            />
-          )}
+          <button
+            className="st-btn-primary"
+            type="button"
+            onClick={() => navigate("/employee")}
+          >
+            Back to Home
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </section>
+      </main>
+    );
+  }
 
-          {/* ── Influence chips ── */}
+  return (
+    <main className="st-checkin-page">
+      <div className="st-checkin-ambient" aria-hidden="true">
+        <div className="st-checkin-float st-checkin-float-one" />
+        <div className="st-checkin-float st-checkin-float-two" />
+      </div>
 
-          {isFinal && (
-            <div className="options chip-options">
-              {influences.map((item) => {
-                const selectedValue = `${item.icon} ${item.label}`;
+      {/* Split-Screen 4-Step Check-In Card */}
+      <div className="st-checkin-stage">
+        <section className="st-reflection-card st-split-card">
+          {/* Left Panel: 4-Step Questionnaire */}
+          <div className="st-split-content">
+            <header className="st-split-brand-row">
+              <ShowtimeLogo variant="landing" className="st-checkin-logo" />
+              <span className="st-step-count" aria-live="polite">
+                Step {step + 1} of {TOTAL_STEPS}
+              </span>
+            </header>
 
-                const isSelected =
-                  currentVal === selectedValue;
-
+            {/* 4-Step Named Journey Stepper */}
+            <nav
+              className="st-journey-stepper st-three-stepper"
+              aria-label="Daily check-in steps"
+            >
+              {JOURNEY_STEPS.map((item, index) => {
+                const isActive = index === step;
+                const isDone = index < step;
                 return (
                   <button
-                    key={item.label}
+                    key={item.id}
                     type="button"
-                    className={`option${isSelected
-                        ? " selected"
-                        : ""
-                      }`}
-                    onClick={() =>
-                      choose(selectedValue)
-                    }
-                    disabled={saving}
+                    className={`st-journey-step${isActive ? " is-active" : ""}${isDone ? " is-done" : ""}`}
+                    onClick={() => jumpToStep(index)}
+                    disabled={!isDone || saving}
+                    aria-current={isActive ? "step" : undefined}
                   >
-                    <span className="option-icon">
-                      {item.icon}
+                    <span className="st-journey-dot" aria-hidden="true">
+                      {isDone ? <Check size={11} strokeWidth={3} /> : index + 1}
                     </span>
-
-                    <span className="option-label">
-                      {item.label}
-                    </span>
-
-                    {isSelected && (
-                      <span className="selected-check">
-                        <Check
-                          size={14}
-                          aria-hidden="true"
-                        />
-                      </span>
-                    )}
+                    <span className="st-journey-label">{item.label}</span>
                   </button>
                 );
               })}
+            </nav>
+
+            <div className="st-split-progress" aria-hidden="true">
+              <span style={{ width: `${progressPct}%` }} />
             </div>
-          )}
 
-          {/* ── Optional Leadership Message Input ── */}
-          {isFinal && String(currentVal).includes("Yes, please") && (
-            <div className="leadership-message-box">
-              <label htmlFor="leadership-message" className="leadership-message-label">
-                What would you like the leadership team to know?
-              </label>
-              <p className="leadership-message-subtext">
-                You can briefly tell us what support you need or what is affecting you.
-              </p>
-              <textarea
-                id="leadership-message"
-                className="leadership-message-input"
-                rows={3}
-                value={leadershipMessage}
-                onChange={(e) => setLeadershipMessage(e.target.value)}
-                placeholder="Tell us briefly what is affecting you or what support you need..."
-                disabled={saving}
-                maxLength={1000}
-              />
-            </div>
-          )}
-
-          {/* ── Save error ── */}
-
-          {saveError && (
-            <p
-              role="alert"
-              style={{
-                marginTop: "12px",
-                color: "#ff8f8f",
-                textAlign: "center",
-                fontSize: "14px",
-              }}
+            <div
+              key={step}
+              className={`st-split-step-body ${direction === "backward" ? "is-backward" : "is-forward"}`}
             >
-              {saveError}
-            </p>
-          )}
+              <div className="st-reflection-head st-split-heading">
+                <div className="st-reflection-heading-copy">
+                  <h1
+                    id="reflection-question-title"
+                    className="st-reflection-title"
+                  >
+                    {activeQuestion.prompt}
+                  </h1>
+                  <p className="st-reflection-helper">
+                    {activeQuestion.description}
+                  </p>
+                </div>
+              </div>
 
-          {/* ── CTA button ── */}
+              <div
+                role="radiogroup"
+                aria-labelledby="reflection-question-title"
+                className="st-options-grid st-two-col-grid"
+              >
+                {activeQuestion.options.map((option, index) => {
+                  const isSelected = selectedAnswer === option.value;
+                  const Icon = getOptionIcon(option.value);
+                  const isOddSpan =
+                    activeQuestion.options.length % 2 === 1 &&
+                    index === activeQuestion.options.length - 1;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={`st-option-card${isSelected ? " is-selected" : ""}${isOddSpan ? " is-span-last" : ""}`}
+                      style={
+                        { "--st-opt-index": index } as React.CSSProperties
+                      }
+                      onClick={() => selectOption(option.value)}
+                      onKeyDown={(e) => handleOptionKeyDown(e, index)}
+                      disabled={saving}
+                    >
+                      <span className="st-option-icon" aria-hidden="true">
+                        <Icon size={19} strokeWidth={1.75} />
+                      </span>
+                      <span className="st-option-text">
+                        <span className="st-option-label">{option.label}</span>
+                      </span>
+                      <span className="st-option-indicator" aria-hidden="true">
+                        <Check size={13} strokeWidth={2.8} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-          <button
-            className="primary-button continue vibe-cta"
-            type="button"
-            disabled={saving || (isFinal ? !currentVal : currentVal === undefined)}
-            onClick={() => void next()}
-            style={{
-              background:
-                "linear-gradient(135deg, var(--vibe-btn-start) 0%, var(--vibe-btn-end) 100%)",
-              boxShadow:
-                "0 10px 28px var(--vibe-glow), inset 0 1px 0 rgba(255,255,255,0.28)",
-            }}
-          >
-            {isFinal
-              ? saving
-                ? "Saving..."
-                : "Finish check-in"
-              : "Continue"}{" "}
-            <ArrowRight
-              size={18}
-              aria-hidden="true"
-            />
-          </button>
+              {noteVisible && (
+                <div className="st-note-box">
+                  <label htmlFor="leadership-message" className="st-note-label">
+                    What would you like the leadership team to know? (Optional)
+                  </label>
+                  <p className="st-note-sub">
+                    Share what is happening or what kind of support would help.
+                  </p>
+                  <textarea
+                    id="leadership-message"
+                    className="st-note-textarea"
+                    value={leadershipMessageText}
+                    onChange={(e) => setLeadershipMessageText(e.target.value)}
+                    placeholder="Briefly describe your concern or the support you need..."
+                    maxLength={1000}
+                    rows={3}
+                    disabled={saving}
+                  />
+                </div>
+              )}
 
-          <div className="bottom-hint">
-            <LockKeyhole
-              size={14}
-              aria-hidden="true"
-            />{" "}
-            Your answers stay confidential.
+              {saveError && (
+                <p
+                  className="st-alert st-alert-error"
+                  style={{ marginTop: "16px" }}
+                  role="alert"
+                >
+                  {saveError}
+                </p>
+              )}
+
+              <div className="st-reflection-actions">
+                <button
+                  type="button"
+                  className="st-btn-secondary"
+                  onClick={goBack}
+                  disabled={saving}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                  Back
+                </button>
+
+                <button
+                  type="button"
+                  className="st-btn-primary st-continue-btn"
+                  disabled={saving || !selectedAnswer}
+                  onClick={() => void goContinue()}
+                >
+                  {isLastStep
+                    ? saving
+                      ? "Submitting…"
+                      : "Submit check-in"
+                    : "Continue"}
+                  <ArrowRight
+                    size={18}
+                    className="st-continue-arrow"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+
+              <p className="st-confidential-note">
+                <LockKeyhole size={13} aria-hidden="true" />
+                <span>
+                  Your check-in is private and stored securely.
+                </span>
+              </p>
+            </div>
           </div>
+
+          {/* Right Panel: Cohesive 3D Spatial Studio */}
+          <SplineReflectionStage
+            step={step}
+            selectedOption={selectedAnswer}
+          />
         </section>
       </div>
     </main>

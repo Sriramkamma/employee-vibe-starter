@@ -156,6 +156,37 @@ export function formatBusinessDateHeader(date: Date = new Date()): string {
 }
 
 /**
+ * Formats the full editorial business date in Asia/Kolkata:
+ * e.g. "Monday, 14 December 2026"
+ */
+export function formatLandingDate(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BUSINESS_TIMEZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).formatToParts(date);
+
+  const weekday = parts.find((p) => p.type === "weekday")?.value;
+  const day = parts.find((p) => p.type === "day")?.value;
+  const month = parts.find((p) => p.type === "month")?.value;
+  const year = parts.find((p) => p.type === "year")?.value;
+
+  if (weekday && day && month && year) {
+    return `${weekday}, ${day} ${month} ${year}`;
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: BUSINESS_TIMEZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+/**
  * Formats a date string for chart axis labels (e.g. "Oct 6").
  */
 export function formatChartDate(dateStr: string): string {

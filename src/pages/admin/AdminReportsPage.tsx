@@ -4,12 +4,12 @@ import { useAuth } from "../../features/auth/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { fetchEmployeeCheckIns, fetchEmployeeOptions, fetchLeadershipSignalRefs, type EmployeeCheckInRow, type EmployeeOption, type LeadershipSignalRef } from "../../features/admin/adminEmployeesService";
 import { getBusinessDate, shiftBusinessDate, formatDisplayDate, BUSINESS_TIMEZONE } from "../../utils/dateUtils";
+import { REFLECTION_QUESTIONS } from "../../features/checkin/reflectionQuestions";
 
 const validEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 const moodLabels = ["", "Very low", "Low", "Neutral", "Good", "Happy"];
 const energyLabels = ["", "Exhausted", "Tired", "Steady", "Fresh", "Energised"];
-const workloadLabels = ["", "Light", "Manageable", "Demanding", "Intense", "Overwhelming"];
 const previousWorkingDate = (date: string) => {
   let previous = shiftBusinessDate(date, -1);
   while (new Date(`${previous}T12:00:00Z`).getUTCDay() === 0) previous = shiftBusinessDate(previous, -1);
@@ -123,12 +123,16 @@ export function AdminReportsPage() {
       const sentiment = checkin?.sentimentScore ?? null;
       const hasActiveSignal = employeeSignals.some((s) => !["resolved", "dismissed", "noted"].includes(s.status));
       const hasOutstandingRequest = hasActiveSignal || Boolean(checkin?.requestedSupport);
+      const savedHeadspace = checkin?.answers?.headspace;
+      const hasWorkloadConcern = typeof savedHeadspace === "string"
+        ? ["Workload or deadlines", "Workload and deadlines", "Blockers or lack of resources"].includes(savedHeadspace)
+        : Boolean(checkin && checkin.workload >= 4);
       const priority = checkin && sentiment !== null && sentiment < 40 && hasOutstandingRequest ? 0
         : hasOutstandingRequest ? 2
-        : checkin && checkin.workload >= 4 ? 3 : 4;
+        : checkin && hasWorkloadConcern ? 3 : 4;
       const priorityReason = priority === 0 ? "Low sentiment with a request for help"
         : priority === 2 ? "Outstanding leadership request"
-        : priority === 3 ? "High workload response"
+        : priority === 3 ? "Workload or deadlines response"
         : sentiment !== null && sentiment < 40 ? "Low sentiment" : "No actionable signal";
       const priorRow = prior.get(employee.id);
       const comparablePrior = checkin && priorRow && Number.isFinite(checkin.energy) === Number.isFinite(priorRow.energy) ? priorRow : null;
@@ -148,13 +152,22 @@ export function AdminReportsPage() {
   const averageChange = average !== null && previousAverage !== null ? average - previousAverage : null;
   const outstanding = new Set(reportRows.flatMap((r) => r.signals.filter((s) => !["resolved", "dismissed", "noted"].includes(s.status)).map((s) => s.id)));
   const attention = reportRows.filter((r) => r.priority < 4).length;
-  const moodCounts = [1, 2, 3, 4, 5].map((value) => reportRows.filter((r) => r.checkin?.mood === value).length);
-  const workloadCounts = [1, 2, 3, 4, 5].map((value) => reportRows.filter((r) => r.checkin?.workload === value).length);
+  const questionDistributions = REFLECTION_QUESTIONS.map((question) => ({
+    prompt: question.prompt,
+    unmatchedCount: reportRows.filter((row) => {
+      const savedAnswer = row.checkin?.answers?.[question.id];
+      return savedAnswer != null && !question.options.some((option) => option.value === savedAnswer);
+    }).length,
+    options: question.options.map((option) => ({
+      label: option.label,
+      count: reportRows.filter((row) => row.checkin?.answers?.[question.id] === option.value).length,
+    })),
+  }));
   const historicalEnergy = reportRows.flatMap((r) => r.checkin?.energy != null && Number.isFinite(r.checkin.energy) ? [r.checkin.energy] : []);
 
   const exportCsv = () => {
-    const header = ["Employee", "Employee ID", "Date", "Status", "Mood", "Energy (historical)", "Workload", "Leadership support", "Leadership message", "Daily sentiment", "7-day average sentiment", "Previous working day change", "Signal statuses"];
-    const data = reportRows.map(({ employee, checkin, mean, trend, signals: employeeSignals }) => [employee.fullName, employee.id, date, checkin ? "Submitted" : "Not submitted", checkin ? moodLabels[checkin.mood] ?? checkin.mood : "", checkin?.energy != null && Number.isFinite(checkin.energy) ? energyLabels[checkin.energy] ?? checkin.energy : "", checkin ? workloadLabels[checkin.workload] ?? checkin.workload : "", checkin ? String(checkin.answers?.leadership_request ?? (checkin.requestedSupport ? "Yes, please" : "Not right now")) : "", checkin?.leadershipMessage ?? "", checkin?.sentimentScore ?? "", mean ?? "", trend ?? "", employeeSignals.map((s) => s.status).join("; ")]);
+    const header = ["Employee", "Employee ID", "Date", "Status", "Feeling", "Headspace", "Immediate support", "Leadership follow-up", "Mood score (1-5)", "Energy score (historical)", "Headspace score proxy (1-5)", "Leadership message", "Daily sentiment", "7-day average sentiment", "Previous working day change", "Signal statuses"];
+    const data = reportRows.map(({ employee, checkin, mean, trend, signals: employeeSignals }) => [employee.fullName, employee.id, date, checkin ? "Submitted" : "Not submitted", checkin?.answers?.emotional_state ?? "", checkin?.answers?.headspace ?? "", checkin?.answers?.immediate_support ?? "", checkin ? String(checkin.answers?.leadership_request ?? (checkin.requestedSupport ? "Yes, please" : "Not right now")) : "", checkin?.mood ?? "", checkin?.energy != null && Number.isFinite(checkin.energy) ? checkin.energy : "", checkin?.workload ?? "", checkin?.leadershipMessage ?? "", checkin?.sentimentScore ?? "", mean ?? "", trend ?? "", employeeSignals.map((s) => s.status).join("; ")]);
     const csv = [header, ...data].map((line) => line.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = `vibe-daily-report-${date}.csv`; link.click(); URL.revokeObjectURL(url);
@@ -163,12 +176,36 @@ export function AdminReportsPage() {
   return <>
     <header className="admin-header"><div><h1>Daily Employee Pulse Report</h1><p>Daily participation, sentiment, and employee check-in details.</p></div><div className="admin-header-actions report-actions"><button className="icon-button" aria-label="Refresh report" onClick={() => void load()}><RefreshCw size={17} /></button><button className="secondary-button" onClick={exportCsv} disabled={loading || Boolean(error)}><Download size={15} /> CSV</button><button className="secondary-button" onClick={() => window.print()} disabled={loading || Boolean(error)}><Printer size={15} /> PDF / Print</button></div></header>
     <div className="admin-content daily-report" data-report-date={date}>
-      <section className="admin-panel report-heading"><div><h2>VIBE — Daily Employee Pulse Report</h2><p>{new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TIMEZONE, weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date(`${date}T12:00:00+05:30`))}</p><span>Organization ID: {profile?.organizationId ?? "Unavailable"} · Generated: {generated || "—"}</span></div><label>Report date <input type="date" value={date} max={getBusinessDate()} onChange={(event) => setDate(event.target.value)} /></label></section>
+      <section className="admin-panel report-heading"><div><h2>Showtime Consulting — Daily Employee Pulse Report</h2><p>{new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TIMEZONE, weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date(`${date}T12:00:00+05:30`))}</p><span>Organization ID: {profile?.organizationId ?? "Unavailable"} · Generated: {generated || "—"}</span></div><label>Report date <input type="date" value={date} max={getBusinessDate()} onChange={(event) => setDate(event.target.value)} /></label></section>
       {error ? <div className="admin-panel admin-empty-state" role="alert"><p>Daily report unavailable</p><span>{error}</span><button className="primary-button" onClick={() => void load()}>Try again</button></div> : loading ? <div className="admin-panel" role="status">Loading report data…</div> : <>
         <section className="report-kpis"><article><span>Eligible employees</span><strong>{employees.length}</strong></article><article><span>Submitted</span><strong>{submitted}</strong></article><article><span>Not submitted</span><strong>{employees.length - submitted}</strong></article><article><span>Participation</span><strong>{employees.length ? Math.round(submitted / employees.length * 100) : 0}%</strong></article><article><span>Average sentiment</span><strong>{average == null ? "Unavailable" : `${average}/100`}</strong></article><article><span>Change vs {formatDisplayDate(previousDate)}</span><strong>{averageChange == null ? "Unavailable" : `${averageChange > 0 ? "+" : ""}${averageChange}`}</strong></article><article><span>Employees needing attention</span><strong>{attention}</strong></article><article><span>Active leadership requests</span><strong>{outstanding.size}</strong></article></section>
-        <section className="admin-panel report-distributions"><h2>Daily response trends</h2><div><b>Mood:</b> {moodLabels.slice(1).map((label, i) => `${label} ${moodCounts[i]}`).join(" · ")}</div><div><b>Work pressure:</b> {workloadLabels.slice(1).map((label, i) => `${label} ${workloadCounts[i]}`).join(" · ")}</div><div><b>Historical Energy responses:</b> {historicalEnergy.length ? `n=${historicalEnergy.length}, average ${Math.round(historicalEnergy.reduce((a, b) => a + b, 0) / historicalEnergy.length * 10) / 10}/5` : "No Energy answers were collected for these records."}</div><small>Sentiment comparisons include only rows with the same stored Energy-answer format. Scores from different answer formats are not compared.</small></section>
+        <section className="admin-panel report-distributions"><h2>Question responses</h2>{questionDistributions.map((question) => <div key={question.prompt}><b>{question.prompt}</b>: {question.options.map((option) => `${option.label} ${option.count}`).join(" · ")}{question.unmatchedCount ? ` · Other saved answers ${question.unmatchedCount}` : ""}</div>)}<div><b>Historical Energy responses:</b> {historicalEnergy.length ? `n=${historicalEnergy.length}, average ${Math.round(historicalEnergy.reduce((a, b) => a + b, 0) / historicalEnergy.length * 10) / 10}/5` : "No historical Energy answers were collected for these records."}</div><small>Sentiment comparisons include only rows with the same stored Energy-answer format. Scores from different answer formats are not compared.</small></section>
         <div className="report-print-meta">Generated {generated} · {submitted} submitted of {employees.length} eligible employees</div>
-        <section className="admin-section"><div className="admin-section-header"><h2 className="admin-section-title">All employees ({reportRows.length})</h2></div><div className="report-employee-list">{reportRows.map(({ employee, departmentId, teamId, checkin, mean, trend, signals: employeeSignals, priorityReason }) => <article className="admin-panel report-employee" key={employee.id}><header><div><h3>{employee.fullName}</h3><span>{employee.id}{departmentId ? ` · Department ${departmentId}` : ""}{teamId ? ` · Team ${teamId}` : ""} · {checkin ? `Submitted ${formatDisplayDate(date)}` : "Not submitted"}</span></div><strong>{checkin?.sentimentScore == null ? "Sentiment unavailable" : `${checkin.sentimentScore}/100`}</strong></header><p className="report-priority-reason">Priority: {priorityReason}</p>{checkin ? <><div className="report-answer-grid"><div><small>Mood</small><b>{moodLabels[checkin.mood] ?? checkin.mood}</b></div>{checkin.energy != null && Number.isFinite(checkin.energy) && <div><small>Energy · historical answer</small><b>{energyLabels[checkin.energy] ?? checkin.energy}</b></div>}<div><small>Work pressure</small><b>{workloadLabels[checkin.workload] ?? checkin.workload}</b></div><div><small>Leadership support</small><b>{String(checkin.answers?.leadership_request ?? (checkin.requestedSupport ? "Yes, please" : "Not right now"))}</b></div><div><small>Seven-calendar-day average</small><b>{mean == null ? "Unavailable" : `${mean}/100`}</b></div><div><small>Previous working day change</small><b>{trend == null ? "Unavailable" : `${trend > 0 ? "+" : ""}${trend}`}</b></div></div>{checkin.requestedSupport && checkin.leadershipMessage && <p className="report-message"><b>Leadership message:</b> {checkin.leadershipMessage}</p>}</> : <p className="report-missing">Not submitted for {formatDisplayDate(date)}. No answers or sentiment score recorded.</p>}{employeeSignals.length > 0 && <div className="report-signals"><b>Signals:</b> {employeeSignals.map((s) => `${s.status} (${formatDisplayDate(s.date)})`).join(" · ")}</div>}</article>)}</div></section>
+        <section className="admin-section">
+          <div className="admin-section-header"><h2 className="admin-section-title">All employees ({reportRows.length})</h2></div>
+          <div className="report-employee-list">
+            {reportRows.map(({ employee, departmentId, teamId, checkin, mean, trend, signals: employeeSignals, priorityReason }) => (
+              <article className="admin-panel report-employee" key={employee.id}>
+                <header><div><h3>{employee.fullName}</h3><span>{employee.id}{departmentId ? ` · Department ${departmentId}` : ""}{teamId ? ` · Team ${teamId}` : ""} · {checkin ? `Submitted ${formatDisplayDate(date)}` : "Not submitted"}</span></div><strong>{checkin?.sentimentScore == null ? "Sentiment unavailable" : `${checkin.sentimentScore}/100`}</strong></header>
+                <p className="report-priority-reason">Priority: {priorityReason}</p>
+                {checkin ? <>
+                  <div className="report-answer-grid">
+                    <div><small>Feeling</small><b>{String(checkin.answers?.emotional_state ?? moodLabels[checkin.mood] ?? `Legacy mood ${checkin.mood}/5`)}</b></div>
+                    <div><small>Headspace</small><b>{String(checkin.answers?.headspace ?? `Legacy workload ${checkin.workload}/5`)}</b></div>
+                    <div><small>Immediate support</small><b>{String(checkin.answers?.immediate_support ?? "Not recorded")}</b></div>
+                    <div><small>Leadership follow-up</small><b>{String(checkin.answers?.leadership_request ?? (checkin.requestedSupport ? "Yes, please" : "Not right now"))}</b></div>
+                    {checkin.energy != null && Number.isFinite(checkin.energy) && <div><small>Energy · historical</small><b>{energyLabels[checkin.energy] ?? checkin.energy}</b></div>}
+                    <div><small>Seven-calendar-day average</small><b>{mean == null ? "Unavailable" : `${mean}/100`}</b></div>
+                    <div><small>Previous working day change</small><b>{trend == null ? "Unavailable" : `${trend > 0 ? "+" : ""}${trend}`}</b></div>
+                  </div>
+                  {typeof checkin.answers?.reflection_note === "string" && checkin.answers.reflection_note.trim() && <p className="report-message"><b>Reflection note:</b> {checkin.answers.reflection_note}</p>}
+                  {checkin.requestedSupport && checkin.leadershipMessage && <p className="report-message"><b>Leadership message:</b> {checkin.leadershipMessage}</p>}
+                </> : <p className="report-missing">Not submitted for {formatDisplayDate(date)}. No answers or sentiment score recorded.</p>}
+                {employeeSignals.length > 0 && <div className="report-signals"><b>Signals:</b> {employeeSignals.map((s) => `${s.status} (${formatDisplayDate(s.date)})`).join(" · ")}</div>}
+              </article>
+            ))}
+          </div>
+        </section>
       </>}
       <section className="admin-panel report-recipient-settings" aria-labelledby="recipient-heading">
         <h2 id="recipient-heading">Daily leadership email</h2>

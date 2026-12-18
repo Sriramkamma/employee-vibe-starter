@@ -56,12 +56,12 @@ export function TrendChart({ data, metric, height = 240, color = "var(--primary)
       >
         <defs>
           <linearGradient id={`grad-${metric}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor={color} stopOpacity={0.9} />
-            <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.95} />
+            <stop offset="0%" stopColor={color} stopOpacity={0.95} />
+            <stop offset="100%" stopColor="#10C3EC" stopOpacity={0.95} />
           </linearGradient>
           <linearGradient id={`area-${metric}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8B7CF6" stopOpacity={0.22} />
-            <stop offset="100%" stopColor="#A78BFA" stopOpacity={0.015} />
+            <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+            <stop offset="100%" stopColor="#7AD8F2" stopOpacity={0.02} />
           </linearGradient>
           <filter id={`glow-${metric}`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="3" result="blur" />
@@ -87,7 +87,7 @@ export function TrendChart({ data, metric, height = 240, color = "var(--primary)
             filter: `url(#glow-${metric})`
           }}
         />
-        {chartPoints.map((point) => <circle className="trend-point" key={point.date} cx={point.x} cy={point.y} r="4.5" fill="#fff" stroke="#6555db" strokeWidth="2.5"><title>{`${point.date}: ${point.value} / 100`}</title></circle>)}
+        {chartPoints.map((point) => <circle className="trend-point" key={point.date} cx={point.x} cy={point.y} r="4.5" fill="#fff" stroke={color} strokeWidth="2.5"><title>{`${point.date}: ${point.value} / 100`}</title></circle>)}
       </svg>
       
       {/* Quick axes labels (optional, simplified) */}

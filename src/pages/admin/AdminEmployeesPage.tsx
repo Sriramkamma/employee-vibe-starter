@@ -21,7 +21,6 @@ import {
   fetchLeadershipSignalRefs,
   MOOD_LABELS,
   ENERGY_LABELS,
-  WORKLOAD_LABELS,
   type EmployeeCheckInRow,
   type EmployeeOption,
   type LeadershipSignalRef,
@@ -267,7 +266,7 @@ export function AdminEmployeesPage() {
                 <div className="kpi-card"><span className="kpi-title">Latest Sentiment</span><span className="kpi-value">{individualLoading ? "…" : individualScores.length ? `${[...individualRows].reverse().find((row) => row.sentimentScore !== null)?.sentimentScore}%` : "—"}</span></div>
               </div>
               <div className="admin-section-header"><h3 className="admin-section-title">Individual Check-in History</h3></div>
-              {individualRows.length > 0 && <div className="emp-table-scroll"><table className="emp-table" aria-label="Individual employee check-in history"><thead><tr><th className="emp-th">Date</th><th className="emp-th">Mood</th><th className="emp-th">Energy</th><th className="emp-th">Work Pressure</th><th className="emp-th">Leadership Request</th><th className="emp-th">Sentiment</th></tr></thead><tbody>{[...individualRows].reverse().map((row) => { const emp = employeeOptions.find((e) => e.id === appliedFilter.employeeId); return <tr key={row.checkInId} className={`emp-tr ${row.sentimentScore !== null && row.sentimentScore < 40 ? "emp-tr--low" : ""}`}><td className="emp-td">{formatDate(row.checkInDate)}</td><td className="emp-td"><AnswerBadge label={MOOD_LABELS[row.mood] ?? String(row.mood)} type="mood" /></td><td className="emp-td"><AnswerBadge label={(row.energy == null ? "Not collected" : ENERGY_LABELS[row.energy] ?? String(row.energy))} type="energy" /></td><td className="emp-td"><AnswerBadge label={WORKLOAD_LABELS[row.workload] ?? String(row.workload)} type="workload" /></td><td className="emp-td"><div className="emp-support-cell"><AnswerBadge label={row.requestedSupport ? "Yes, please" : "Not right now"} type="support" />{row.requestedSupport && <button type="button" className="emp-msg-button" onClick={() => openLeadershipMessage(row)} title="View leadership message" aria-label="View leadership message"><MessageSquare size={12} aria-hidden="true" /><span>View message</span></button>}</div></td><td className="emp-td"><SentimentBadge score={row.sentimentScore} /></td></tr>; })}</tbody></table></div>}
+              {individualRows.length > 0 && <div className="emp-table-scroll"><table className="emp-table" aria-label="Individual employee check-in history"><thead><tr><th className="emp-th">Date</th><th className="emp-th">Feeling</th><th className="emp-th">Energy (historical)</th><th className="emp-th">Headspace</th><th className="emp-th">Immediate support</th><th className="emp-th">Follow-up</th><th className="emp-th">Sentiment</th></tr></thead><tbody>{[...individualRows].reverse().map((row) => <tr key={row.checkInId} className={`emp-tr ${row.sentimentScore !== null && row.sentimentScore < 40 ? "emp-tr--low" : ""}`}><td className="emp-td">{formatDate(row.checkInDate)}</td><td className="emp-td"><AnswerBadge label={String(row.answers?.emotional_state ?? MOOD_LABELS[row.mood] ?? row.mood)} type="mood" /></td><td className="emp-td"><AnswerBadge label={(row.energy == null ? "Not collected" : ENERGY_LABELS[row.energy] ?? String(row.energy))} type="energy" /></td><td className="emp-td"><AnswerBadge label={String(row.answers?.headspace ?? `Legacy workload ${row.workload}/5`)} type="workload" /></td><td className="emp-td"><AnswerBadge label={String(row.answers?.immediate_support ?? "Not recorded")} type="support" /></td><td className="emp-td"><div className="emp-support-cell"><AnswerBadge label={String(row.answers?.leadership_request ?? (row.requestedSupport ? "Yes, please" : "Not right now"))} type="support" />{(row.requestedSupport || Boolean(row.answers?.reflection_note)) && <button type="button" className="emp-msg-button" onClick={() => openLeadershipMessage(row)} title="View note" aria-label="View note"><MessageSquare size={12} aria-hidden="true" /><span>{row.requestedSupport ? "View message" : "View note"}</span></button>}</div></td><td className="emp-td"><SentimentBadge score={row.sentimentScore} /></td></tr>)}</tbody></table></div>}
             </>}
             {!appliedFilter.employeeId && <div className="admin-empty-state"><p>Select an employee to view individual analysis.</p></div>}
           </div>
@@ -326,10 +325,11 @@ export function AdminEmployeesPage() {
                       <th className="emp-th">Employee</th>
                       <th className="emp-th">Email</th>
                       <th className="emp-th">Date</th>
-                      <th className="emp-th">Mood</th>
-                      <th className="emp-th">Energy</th>
-                      <th className="emp-th">Work Pressure</th>
-                      <th className="emp-th">Leadership Request</th>
+                      <th className="emp-th">Feeling</th>
+                      <th className="emp-th">Energy (historical)</th>
+                      <th className="emp-th">Headspace</th>
+                      <th className="emp-th">Immediate support</th>
+                      <th className="emp-th">Leadership follow-up</th>
                       <th className="emp-th emp-th--sentiment">Sentiment</th>
                     </tr>
                   </thead>
@@ -359,7 +359,7 @@ export function AdminEmployeesPage() {
                         {/* Mood */}
                         <td className="emp-td">
                           <AnswerBadge
-                            label={MOOD_LABELS[row.mood] ?? String(row.mood)}
+                            label={String(row.answers?.emotional_state ?? MOOD_LABELS[row.mood] ?? row.mood)}
                             type="mood"
                           />
                         </td>
@@ -372,11 +372,19 @@ export function AdminEmployeesPage() {
                           />
                         </td>
 
-                        {/* Work Pressure */}
+                        {/* Headspace */}
                         <td className="emp-td">
                           <AnswerBadge
-                            label={WORKLOAD_LABELS[row.workload] ?? String(row.workload)}
+                            label={String(row.answers?.headspace ?? `Legacy workload ${row.workload}/5`)}
                             type="workload"
+                          />
+                        </td>
+
+                        {/* Immediate support */}
+                        <td className="emp-td">
+                          <AnswerBadge
+                            label={String(row.answers?.immediate_support ?? "Not recorded")}
+                            type="support"
                           />
                         </td>
 
@@ -384,19 +392,19 @@ export function AdminEmployeesPage() {
                         <td className="emp-td">
                           <div className="emp-support-cell">
                             <AnswerBadge
-                              label={row.requestedSupport ? "Yes, please" : "Not right now"}
+                              label={String(row.answers?.leadership_request ?? (row.requestedSupport ? "Yes, please" : "Not right now"))}
                               type="support"
                             />
-                            {row.requestedSupport && (
+                            {(row.requestedSupport || Boolean(row.answers?.reflection_note)) && (
                               <button
                                 type="button"
                                 className="emp-msg-button"
                                 onClick={() => openLeadershipMessage(row)}
-                                title="View leadership message"
-                                aria-label={`View leadership message from ${row.fullName}`}
+                                title="View reflection note"
+                                aria-label={`View note from ${row.fullName}`}
                               >
                                 <MessageSquare size={12} aria-hidden="true" />
-                                <span>View message</span>
+                                <span>{row.requestedSupport ? "View message" : "View note"}</span>
                               </button>
                             )}
                           </div>
@@ -452,9 +460,9 @@ export function AdminEmployeesPage() {
       {selectedMessageRow && (
         <div className="vibe-modal-overlay" onClick={() => setSelectedMessageRow(null)} role="presentation">
           <section className="vibe-modal-panel reveal-up" role="dialog" aria-modal="true" aria-labelledby="leadership-modal-title" onClick={(event) => event.stopPropagation()}>
-            <div className="vibe-modal-header"><div className="vibe-modal-badge"><MessageSquare size={18} aria-hidden="true" /><h2 id="leadership-modal-title" className="vibe-modal-title">Leadership Request</h2></div><button type="button" className="icon-button" onClick={() => setSelectedMessageRow(null)} aria-label="Close message details"><X size={16} /></button></div>
-            <div className="vibe-modal-body"><p className="leadership-message-byline"><strong>{selectedMessageRow.fullName}</strong> - {formatDate(selectedMessageRow.checkInDate)}</p><div className="vibe-modal-msg-container"><span className="vibe-modal-meta-label">Message to Leadership</span><div className="vibe-modal-msg-card"><p className="vibe-modal-msg-text">{selectedMessageRow.leadershipMessage?.trim() ? selectedMessageRow.leadershipMessage : "No message was provided."}</p></div></div>{selectedMessageSignal?.status === "acknowledged" && <p className="employee-note-success" role="status">Request noted. It will no longer appear in active requests.</p>}{noteError && <p className="emp-filter-error" role="alert">{noteError}</p>}{!selectedMessageSignal && <p className="emp-filter-error" role="status">No unique persisted signal was found for this check-in; it cannot be marked noted from here.</p>}</div>
-            <div className="vibe-modal-footer"><button type="button" className="secondary-button" disabled={!selectedMessageSignal || !(["new", "in_review"].includes(selectedMessageSignal.status)) || notingSignalId === selectedMessageSignal?.id} onClick={() => void noteLeadershipRequest()}>{notingSignalId === selectedMessageSignal?.id ? "Saving..." : "Noted"}</button><button type="button" className="secondary-button" onClick={() => setSelectedMessageRow(null)}>Close</button></div>
+            <div className="vibe-modal-header"><div className="vibe-modal-badge"><MessageSquare size={18} aria-hidden="true" /><h2 id="leadership-modal-title" className="vibe-modal-title">{selectedMessageRow.requestedSupport ? "Leadership Request" : "Employee Reflection Note"}</h2></div><button type="button" className="icon-button" onClick={() => setSelectedMessageRow(null)} aria-label="Close message details"><X size={16} /></button></div>
+            <div className="vibe-modal-body"><p className="leadership-message-byline"><strong>{selectedMessageRow.fullName}</strong> - {formatDate(selectedMessageRow.checkInDate)}</p>{Boolean(selectedMessageRow.answers?.emotional_state) && <div className="checkin-answer-list"><div><strong>How are you feeling at work today?</strong><span>{String(selectedMessageRow.answers?.emotional_state)}</span></div><div><strong>What&apos;s taking up the most headspace?</strong><span>{String(selectedMessageRow.answers?.headspace ?? "—")}</span></div><div><strong>What would help right now?</strong><span>{String(selectedMessageRow.answers?.immediate_support ?? "—")}</span></div><div><strong>Would you like someone from the leadership team to reach out to you?</strong><span>{String(selectedMessageRow.answers?.leadership_request ?? (selectedMessageRow.requestedSupport ? "Yes, please" : "Not right now"))}</span></div></div>}{selectedMessageRow.requestedSupport && <div className="vibe-modal-msg-container"><span className="vibe-modal-meta-label">Message to Leadership</span><div className="vibe-modal-msg-card"><p className="vibe-modal-msg-text">{selectedMessageRow.leadershipMessage?.trim() ? selectedMessageRow.leadershipMessage : "No message was provided."}</p></div></div>}{typeof selectedMessageRow.answers?.reflection_note === "string" && selectedMessageRow.answers.reflection_note.trim() && <div className="vibe-modal-msg-container"><span className="vibe-modal-meta-label">Reflection Note</span><div className="vibe-modal-msg-card"><p className="vibe-modal-msg-text">{selectedMessageRow.answers.reflection_note}</p></div></div>}{selectedMessageSignal?.status === "acknowledged" && <p className="employee-note-success" role="status">Request noted. It will no longer appear in active requests.</p>}{noteError && <p className="emp-filter-error" role="alert">{noteError}</p>}{selectedMessageRow.requestedSupport && !selectedMessageSignal && <p className="emp-filter-error" role="status">No unique persisted signal was found for this check-in; it cannot be marked noted from here.</p>}</div>
+            <div className="vibe-modal-footer">{selectedMessageRow.requestedSupport && <button type="button" className="secondary-button" disabled={!selectedMessageSignal || !(["new", "in_review"].includes(selectedMessageSignal.status)) || notingSignalId === selectedMessageSignal?.id} onClick={() => void noteLeadershipRequest()}>{notingSignalId === selectedMessageSignal?.id ? "Saving..." : "Noted"}</button>}<button type="button" className="secondary-button" onClick={() => setSelectedMessageRow(null)}>Close</button></div>
           </section>
         </div>
       )}    </>

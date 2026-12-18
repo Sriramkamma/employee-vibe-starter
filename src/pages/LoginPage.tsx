@@ -1,7 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ShowtimeLogo } from "../components/ShowtimeLogo";
 import { useAuth } from "../features/auth/AuthContext";
+import "../styles/showtime-theme.css";
 
 function AuthShell({
   title,
@@ -13,18 +15,18 @@ function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <main className="app-shell">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
-      <div className="ambient ambient-three" />
-      <div className="noise" />
-      <section className="welcome-card login-card reveal-up">
-        <div className="brand-mark">V</div>
-        <div className="eyebrow">
-          <LockKeyhole size={14} /> VIBE · DAILY PULSE
-        </div>
-        <h1>{title}</h1>
-        <p className="lead">{subtitle}</p>
+    <main className="st-auth-page">
+      <div className="st-auth-backdrop" aria-hidden="true">
+        <div className="st-auth-orb st-auth-orb-one" />
+        <div className="st-auth-orb st-auth-orb-two" />
+      </div>
+
+      <section className="st-auth-card">
+        <header className="st-auth-header">
+          <ShowtimeLogo variant="auth" />
+          <h1 className="st-auth-title">{title}</h1>
+          <p className="st-auth-subtitle">{subtitle}</p>
+        </header>
         {children}
       </section>
     </main>
@@ -38,12 +40,18 @@ export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const accessDenied = Boolean((location.state as { accessDenied?: boolean } | null)?.accessDenied);
+  const accessDenied = Boolean(
+    (location.state as { accessDenied?: boolean } | null)?.accessDenied,
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
-  const [error, setError] = useState(accessDenied ? "Your account profile is missing or inactive. Contact your administrator." : "");
+  const [error, setError] = useState(
+    accessDenied
+      ? "Your account profile is missing or inactive. Contact your administrator."
+      : "",
+  );
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -61,9 +69,7 @@ export function LoginPage() {
     }
 
     setBusy(true);
-
     const result = await signIn(email, password);
-
     setBusy(false);
 
     if (result.error) {
@@ -76,88 +82,84 @@ export function LoginPage() {
 
     // Role always takes priority over an old/stale redirect path.
     if (role === "admin") {
-      navigate(
-        from?.startsWith("/admin") ? from : "/admin",
-        { replace: true }
-      );
+      navigate(from?.startsWith("/admin") ? from : "/admin", {
+        replace: true,
+      });
     } else {
-      navigate(
-        from?.startsWith("/employee") ? from : "/employee",
-        { replace: true }
-      );
+      navigate(from?.startsWith("/employee") ? from : "/employee", {
+        replace: true,
+      });
     }
   }
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to continue your daily check-in."
+      title="Welcome Back"
+      subtitle="Sign in to continue your daily reflection."
     >
-      <form className="login-form" onSubmit={submit} noValidate>
-        <label htmlFor="email">Email</label>
-
-        <input
-          id="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@company.com"
-          disabled={busy}
-        />
-
-        <div className="auth-label-row">
-          <label htmlFor="password">Password</label>
-          <Link to="/forgot-password">Forgot password?</Link>
-        </div>
-
-        <div className="password-field">
+      <form className="st-auth-form" onSubmit={submit} noValidate>
+        <div className="st-field">
+          <label htmlFor="email">Email Address</label>
           <input
-            id="password"
-            type={visible ? "text" : "password"}
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
+            id="email"
+            className="st-input"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@showtimeconsulting.in"
             disabled={busy}
           />
+        </div>
 
-          <button
-            type="button"
-            className="password-toggle"
-            onClick={() => setVisible(!visible)}
-            aria-label={visible ? "Hide password" : "Show password"}
-          >
-            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
+        <div className="st-field">
+          <div className="st-field-label-row">
+            <label htmlFor="password">Password</label>
+            <Link className="st-inline-link" to="/forgot-password">
+              Forgot password?
+            </Link>
+          </div>
+
+          <div className="st-password-wrap">
+            <input
+              id="password"
+              className="st-input"
+              type={visible ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="st-password-toggle"
+              onClick={() => setVisible((prev) => !prev)}
+              aria-label={visible ? "Hide password" : "Show password"}
+              disabled={busy}
+            >
+              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
         </div>
 
         {error && (
-          <p className="auth-error" role="alert">
+          <p className="st-alert st-alert-error" role="alert">
             {error}
           </p>
         )}
 
-        <button
-          className="primary-button large"
-          type="submit"
-          disabled={busy}
-        >
-          {busy ? "Signing in…" : "Sign In"}
-          <ArrowRight size={19} />
+        <button className="st-btn-primary" type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Login"}
+          <ArrowRight size={18} aria-hidden="true" />
         </button>
       </form>
 
-      <div className="auth-switch">
-        <p>
-          New to VIBE?{" "}
-          <Link className="auth-switch-button" to="/create-account">
-            Create Account
-          </Link>
-        </p>
+      <div className="st-auth-footer">
+        Don&apos;t have an account? <Link to="/create-account">Sign Up</Link>
       </div>
 
-      <p className="privacy-note">
+      <p className="st-auth-note">
         Your account stays signed in on this device until you sign out.
       </p>
     </AuthShell>
@@ -173,6 +175,7 @@ export function CreateAccountPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [visible, setVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -201,9 +204,7 @@ export function CreateAccountPage() {
     }
 
     setBusy(true);
-
     const result = await signUp(name, email, password);
-
     setBusy(false);
 
     if (result.error) {
@@ -216,87 +217,105 @@ export function CreateAccountPage() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="A calmer way to check in, every day."
+      title="Create Your Account"
+      subtitle="Start your journey towards a better workplace experience."
     >
-      <form className="login-form" onSubmit={submit} noValidate>
-        <label htmlFor="name">Full Name</label>
-
-        <input
-          id="name"
-          autoComplete="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Your full name"
-        />
-
-        <label htmlFor="signup-email">Email</label>
-
-        <input
-          id="signup-email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@company.com"
-        />
-
-        <label htmlFor="signup-password">Password</label>
-
-        <div className="password-field">
+      <form className="st-auth-form" onSubmit={submit} noValidate>
+        <div className="st-field">
+          <label htmlFor="name">Employee Name</label>
           <input
-            id="signup-password"
-            type={visible ? "text" : "password"}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters"
+            id="name"
+            className="st-input"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your full name"
+            disabled={busy}
           />
-
-          <button
-            type="button"
-            className="password-toggle"
-            onClick={() => setVisible(!visible)}
-            aria-label={visible ? "Hide password" : "Show password"}
-          >
-            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
         </div>
 
-        <label htmlFor="confirm-password">Confirm Password</label>
+        <div className="st-field">
+          <label htmlFor="signup-email">Email Address</label>
+          <input
+            id="signup-email"
+            className="st-input"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@showtimeconsulting.in"
+            disabled={busy}
+          />
+        </div>
 
-        <input
-          id="confirm-password"
-          type={visible ? "text" : "password"}
-          autoComplete="new-password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          placeholder="Enter your password again"
-        />
+        <div className="st-field">
+          <label htmlFor="signup-password">Password</label>
+          <div className="st-password-wrap">
+            <input
+              id="signup-password"
+              className="st-input"
+              type={visible ? "text" : "password"}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="st-password-toggle"
+              onClick={() => setVisible((prev) => !prev)}
+              aria-label={visible ? "Hide password" : "Show password"}
+              disabled={busy}
+            >
+              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
+
+        <div className="st-field">
+          <label htmlFor="confirm-password">Confirm Password</label>
+          <div className="st-password-wrap">
+            <input
+              id="confirm-password"
+              className="st-input"
+              type={confirmVisible ? "text" : "password"}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Re-enter your password"
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="st-password-toggle"
+              onClick={() => setConfirmVisible((prev) => !prev)}
+              aria-label={
+                confirmVisible
+                  ? "Hide confirm password"
+                  : "Show confirm password"
+              }
+              disabled={busy}
+            >
+              {confirmVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
 
         {error && (
-          <p className="auth-error" role="alert">
+          <p className="st-alert st-alert-error" role="alert">
             {error}
           </p>
         )}
 
-        <button
-          className="primary-button large"
-          type="submit"
-          disabled={busy}
-        >
-          {busy ? "Creating account…" : "Create Account"}
-          <ArrowRight size={19} />
+        <button className="st-btn-primary" type="submit" disabled={busy}>
+          {busy ? "Creating account…" : "Sign Up"}
+          <ArrowRight size={18} aria-hidden="true" />
         </button>
       </form>
 
-      <div className="auth-switch">
-        <p>
-          Already have an account?{" "}
-          <Link className="auth-switch-button" to="/login">
-            Sign In
-          </Link>
-        </p>
+      <div className="st-auth-footer">
+        Already have an account? <Link to="/login">Login</Link>
       </div>
     </AuthShell>
   );
@@ -319,9 +338,7 @@ export function ForgotPasswordPage() {
     }
 
     setBusy(true);
-
     const result = await resetPassword(email);
-
     setBusy(false);
 
     if (result.error) {
@@ -334,40 +351,56 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title={sent ? "Check your email" : "Reset your password"}
-      subtitle={sent ? "Password reset instructions have been sent to your email address." : "Enter the email linked to your VIBE account."}
+      title={sent ? "Check Your Email" : "Reset Password"}
+      subtitle={
+        sent
+          ? "Password reset instructions have been sent to your email address."
+          : "Enter the email address linked to your account."
+      }
     >
-      {sent ? <div className="auth-switch"><p>Open the link in your email to choose a new password.</p><Link to="/login">Back to Sign In</Link></div> : <>
-      <form className="login-form" onSubmit={submit} noValidate>
-        <label htmlFor="reset-email">Email</label>
-
-        <input
-          id="reset-email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@company.com"
-        />
-
-        {error && (
-          <p className="auth-error" role="alert">
-            {error}
+      {sent ? (
+        <div className="st-auth-center-actions">
+          <p className="st-alert st-alert-info">
+            Open the link in your email to choose a new password.
           </p>
-        )}
+          <div className="st-auth-footer" style={{ width: "100%" }}>
+            <Link to="/login">Back to Login</Link>
+          </div>
+        </div>
+      ) : (
+        <>
+          <form className="st-auth-form" onSubmit={submit} noValidate>
+            <div className="st-field">
+              <label htmlFor="reset-email">Email Address</label>
+              <input
+                id="reset-email"
+                className="st-input"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@showtimeconsulting.in"
+                disabled={busy}
+              />
+            </div>
 
-        <button className="primary-button large" disabled={busy}>
-          {busy ? "Preparing reset…" : "Send Reset Link"}
-          <ArrowRight size={19} />
-        </button>
-      </form>
+            {error && (
+              <p className="st-alert st-alert-error" role="alert">
+                {error}
+              </p>
+            )}
 
-      <div className="auth-switch">
-        <Link className="auth-switch-button" to="/login">
-          Back to Sign In
-        </Link>
-      </div>
-      </>}
+            <button className="st-btn-primary" type="submit" disabled={busy}>
+              {busy ? "Preparing reset…" : "Send Reset Link"}
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </form>
+
+          <div className="st-auth-footer">
+            Remembered your password? <Link to="/login">Back to Login</Link>
+          </div>
+        </>
+      )}
     </AuthShell>
   );
 }
@@ -412,69 +445,91 @@ export function ResetPasswordPage() {
 
   return (
     <AuthShell
-      title={done ? "Password updated" : "Choose a new password"}
+      title={done ? "Password Updated" : "Choose a New Password"}
       subtitle={
         done
           ? "Your password has been updated successfully."
-          : "Create a new password for your VIBE account."
+          : "Create a new password for your Employee Vibe account."
       }
     >
-      {loading ? <p className="lead">Checking your password reset link…</p> : done ? (
-        <div className="auth-switch">
+      {loading ? (
+        <div className="st-auth-center-actions">
+          <p className="st-auth-subtitle">Checking your password reset link…</p>
+          <div className="st-spinner" role="status" aria-label="Loading" />
+        </div>
+      ) : done ? (
+        <div className="st-auth-center-actions">
           <button
-            className="primary-button large"
+            className="st-btn-primary"
+            type="button"
             onClick={() => navigate("/login", { replace: true })}
           >
-            Continue to Sign In
-            <ArrowRight size={19} />
+            Continue to Login
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
       ) : !isPasswordRecovery ? (
-        <div className="auth-switch"><p className="auth-error" role="alert">Your password reset session is missing or expired. Please request a new password reset link.</p><Link to="/forgot-password">Request a new reset link</Link><br /><Link to="/login">Back to Sign In</Link></div>
+        <div className="st-auth-center-actions">
+          <p className="st-alert st-alert-error" role="alert">
+            Your password reset session is missing or expired. Please request a
+            new password reset link.
+          </p>
+          <div className="st-auth-footer" style={{ width: "100%" }}>
+            <Link to="/forgot-password">Request a new reset link</Link>
+            {" · "}
+            <Link to="/login">Back to Login</Link>
+          </div>
+        </div>
       ) : (
-        <form className="login-form" onSubmit={submit} noValidate>
-          <label htmlFor="new-password">New Password</label>
-
-          <div className="password-field">
-            <input
-              id="new-password"
-              type={visible ? "text" : "password"}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-            />
-
-            <button
-              type="button"
-              className="password-toggle"
-              onClick={() => setVisible(!visible)}
-              aria-label={visible ? "Hide password" : "Show password"}
-            >
-              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+        <form className="st-auth-form" onSubmit={submit} noValidate>
+          <div className="st-field">
+            <label htmlFor="new-password">New Password</label>
+            <div className="st-password-wrap">
+              <input
+                id="new-password"
+                className="st-input"
+                type={visible ? "text" : "password"}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                disabled={busy}
+              />
+              <button
+                type="button"
+                className="st-password-toggle"
+                onClick={() => setVisible((prev) => !prev)}
+                aria-label={visible ? "Hide password" : "Show password"}
+                disabled={busy}
+              >
+                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
 
-          <label htmlFor="new-confirm">Confirm New Password</label>
-
-          <input
-            id="new-confirm"
-            type={visible ? "text" : "password"}
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="Enter your password again"
-          />
+          <div className="st-field">
+            <label htmlFor="new-confirm">Confirm New Password</label>
+            <input
+              id="new-confirm"
+              className="st-input"
+              type={visible ? "text" : "password"}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Re-enter your password"
+              disabled={busy}
+            />
+          </div>
 
           {error && (
-            <p className="auth-error" role="alert">
+            <p className="st-alert st-alert-error" role="alert">
               {error}
             </p>
           )}
 
-          <button className="primary-button large" disabled={busy}>
+          <button className="st-btn-primary" type="submit" disabled={busy}>
             {busy ? "Updating…" : "Update Password"}
-            <ArrowRight size={19} />
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </form>
       )}

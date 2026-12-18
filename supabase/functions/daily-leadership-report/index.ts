@@ -106,7 +106,11 @@ if (import.meta.main) Deno.serve(async (req) => {
         const associated = (signalRows ?? []).filter((s) => (s.employee_id ?? s.target_id) === p.id);
         const history = checkins.filter((item) => item.user_id === p.id && item.checkin_date >= new Date(new Date(`${reportDate}T00:00:00Z`).getTime() - 6 * 86400000).toISOString().slice(0, 10) && item.checkin_date <= reportDate && Number.isFinite(item.sentiment_score) && item.sentiment_score >= 0 && item.sentiment_score <= 100 && Number.isFinite(item.energy) === Number.isFinite(row.energy));
         const sevenDayAverage = history.length ? Math.round(history.reduce((sum, item) => sum + item.sentiment_score, 0) / history.length) : null;
-        lines.push(`${name}: sentiment ${Number.isFinite(row.sentiment_score) && row.sentiment_score >= 0 && row.sentiment_score <= 100 ? row.sentiment_score : "Unavailable"}; mood ${mood[row.mood] ?? "Unavailable"}; workload ${workload[row.workload] ?? "Unavailable"}; seven-calendar-day average ${sevenDayAverage ?? "Unavailable"}; support ${row.requested_support ? "requested" : "not requested"}; signal status ${associated.map((s) => s.status).join(", ") || "none"}.`);
+        const feeling = answer.emotional_state ?? `Legacy mood ${mood[row.mood] ?? row.mood}/5`;
+        const headspace = answer.headspace ?? `Legacy workload ${workload[row.workload] ?? row.workload}/5`;
+        const immediateSupport = answer.immediate_support ?? "Not recorded";
+        const leadershipFollowUp = answer.leadership_request ?? (row.requested_support ? "Yes, please" : "Not right now");
+        lines.push(`${name}: sentiment ${Number.isFinite(row.sentiment_score) && row.sentiment_score >= 0 && row.sentiment_score <= 100 ? row.sentiment_score : "Unavailable"}; feeling ${feeling}; headspace ${headspace}; immediate support ${immediateSupport}; leadership follow-up ${leadershipFollowUp}; seven-calendar-day average ${sevenDayAverage ?? "Unavailable"}; signal status ${associated.map((s) => s.status).join(", ") || "none"}.`);
         if (typeof msg === "string" && msg.trim()) lines.push(`Leadership message: ${msg.trim()}`);
       }
       const pdf = makePdf(lines);

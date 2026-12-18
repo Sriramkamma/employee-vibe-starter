@@ -38,7 +38,7 @@ export function AdminPulseAnalyticsPage() {
 
         <section className="admin-section">
           <div className="admin-section-header">
-            <h2 className="admin-section-title">Mood Trend</h2>
+            <h2 className="admin-section-title">Feeling Score Trend</h2>
           </div>
           <div className="admin-panel" style={{ paddingBottom: 48 }}>
             <TrendChart data={chartData} metric="mood" color="#22D3EE" />
@@ -47,7 +47,7 @@ export function AdminPulseAnalyticsPage() {
 
         <section className="admin-section">
           <div className="admin-section-header">
-            <h2 className="admin-section-title">Energy Trend</h2>
+            <h2 className="admin-section-title">Historical Energy Trend</h2>
           </div>
           <div className="admin-panel" style={{ paddingBottom: 48 }}>
             <TrendChart data={chartData} metric="energy" color="var(--attention)" />
@@ -56,7 +56,7 @@ export function AdminPulseAnalyticsPage() {
 
         <section className="admin-section">
           <div className="admin-section-header">
-            <h2 className="admin-section-title">Workload Wellness Trend</h2>
+            <h2 className="admin-section-title">Headspace Wellness Score</h2>
           </div>
           <div className="admin-panel" style={{ paddingBottom: 48 }}>
             <TrendChart data={chartData} metric="workload" color="var(--low)" />
